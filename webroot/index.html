@@ -1,0 +1,810 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>Marble Thermal Tuner (LineageOS)</title>
+<style>
+  :root {
+    --bg: #0a0f16;
+    --surface: #111924;
+    --surface2: #162231;
+    --border: #223247;
+    --border-soft: #1a2839;
+    --text: #e9f0f8;
+    --muted: #8fa2bb;
+    --accent: #4ea5ff;
+    --accent-ink: #04101f;
+    --good: #37c97b;
+    --warn: #f2a93b;
+    --bad: #ff6565;
+    --chip: #1a2b3f;
+    --shadow: 0 10px 30px rgba(0, 0, 0, .28);
+    --radius: 16px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f2f5f9;
+      --surface: #ffffff;
+      --surface2: #eef3f9;
+      --border: #d6e0ec;
+      --border-soft: #e4ebf3;
+      --text: #10202f;
+      --muted: #5c7088;
+      --accent: #166fe0;
+      --accent-ink: #ffffff;
+      --good: #128a4f;
+      --warn: #b16a00;
+      --bad: #c92f2f;
+      --chip: #e3edf8;
+      --shadow: 0 8px 24px rgba(16, 32, 47, .10);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .92em; background: var(--surface2); padding: 1px 5px; border-radius: 5px; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 14px 14px 34px; }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 2px 12px; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo {
+    width: 40px; height: 40px; border-radius: 12px; flex: 0 0 auto;
+    display: grid; place-items: center; font-weight: 800; font-size: 14px; letter-spacing: .5px;
+    color: var(--accent-ink); background: linear-gradient(135deg, #6cc0ff, #2f7fe8);
+    box-shadow: var(--shadow);
+  }
+  .brand h1 { font-size: 17px; line-height: 1.15; margin: 0; font-weight: 750; letter-spacing: -.2px; }
+  .brand p { margin: 2px 0 0; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .icon-btn {
+    width: 42px; height: 42px; flex: 0 0 auto; border-radius: 12px;
+    border: 1px solid var(--border); background: var(--surface);
+    display: grid; place-items: center; font-size: 19px; line-height: 1;
+  }
+  .icon-btn:active { transform: scale(.96); }
+  .icon-btn.busy { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .banner {
+    display: flex; align-items: flex-start; gap: 9px;
+    padding: 11px 13px; border-radius: 13px; margin-bottom: 12px;
+    border: 1px solid var(--border); background: var(--surface);
+    font-size: 12.5px; color: var(--muted);
+  }
+  .banner .dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 4px; flex: 0 0 auto; background: var(--muted); }
+  .banner b { color: var(--text); font-weight: 650; }
+  .banner.good { border-color: color-mix(in srgb, var(--good) 40%, var(--border)); }
+  .banner.good .dot { background: var(--good); box-shadow: 0 0 10px color-mix(in srgb, var(--good) 55%, transparent); }
+  .banner.warn .dot { background: var(--warn); }
+  .banner.warn b { color: var(--warn); }
+  .banner.bad .dot { background: var(--bad); }
+  .banner.bad b { color: var(--bad); }
+
+  .telemetry { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+  .tile {
+    background: var(--surface); border: 1px solid var(--border-soft); border-radius: 14px;
+    padding: 10px 11px 9px; min-width: 0;
+  }
+  .tl { display: block; font-size: 10.5px; letter-spacing: .35px; text-transform: uppercase; color: var(--muted); font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tv { display: flex; align-items: baseline; gap: 3px; margin-top: 2px; font-size: 24px; font-weight: 760; letter-spacing: -.6px; font-variant-numeric: tabular-nums; }
+  .tv small { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+  .tile[data-tone="good"] .tv { color: var(--good); }
+  .tile[data-tone="warn"] .tv { color: var(--warn); }
+  .tile[data-tone="bad"] .tv { color: var(--bad); }
+  .tile[data-tone="neutral"] .tv { color: var(--muted); }
+
+  .strip {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 14px;
+    background: var(--surface); border: 1px solid var(--border-soft); border-radius: 14px;
+    padding: 11px 13px; margin-bottom: 12px;
+  }
+  .cell { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+  .cl { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .cv { font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cv.good { color: var(--good); }
+  .cv.warn { color: var(--warn); }
+  .cv.bad { color: var(--bad); }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; box-shadow: var(--shadow); margin-bottom: 12px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+  .card-head h2 { margin: 0; font-size: 14.5px; font-weight: 720; letter-spacing: -.1px; }
+  .pill { font-size: 11px; font-weight: 650; padding: 4px 8px; border-radius: 999px; background: var(--chip); color: var(--muted); white-space: nowrap; max-width: 62%; overflow: hidden; text-overflow: ellipsis; }
+  .pill.good { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+  .pill.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+
+  .modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
+  .mode-btn {
+    border: 1px solid var(--border); background: var(--surface2); color: var(--muted);
+    border-radius: 11px; min-height: 44px; padding: 6px 4px; font-size: 12px; font-weight: 650;
+    transition: background .15s, color .15s, border-color .15s;
+  }
+  .mode-btn.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .mode-btn.danger.active { background: var(--bad); border-color: var(--bad); color: #fff; }
+  .mode-btn:active { transform: scale(.98); }
+
+  .temp-control[hidden], .danger-box[hidden], .warn-note[hidden], .hint[hidden], .log-panel[hidden] { display: none !important; }
+  .temp-readout { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 2px 0 10px; }
+  .step-btn {
+    width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--border);
+    background: var(--surface2); font-size: 22px; line-height: 1; display: grid; place-items: center;
+  }
+  .step-btn:disabled { opacity: .35; cursor: default; }
+  .temp-big { display: flex; align-items: baseline; justify-content: center; min-width: 116px; }
+  .temp-big #tempVal { font-size: 46px; font-weight: 800; letter-spacing: -1.5px; font-variant-numeric: tabular-nums; line-height: 1; }
+  .temp-big .deg { font-size: 17px; font-weight: 650; color: var(--muted); margin-left: 2px; }
+  input[type="range"] { width: 100%; height: 34px; margin: 0; accent-color: var(--accent); }
+  .range-labels { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: -3px; padding: 0 2px; }
+  .desc { margin: 11px 0 0; font-size: 12.5px; color: var(--muted); }
+  .desc b { color: var(--text); font-weight: 650; }
+  .warn-note { margin: 9px 0 0; padding: 8px 10px; border-radius: 10px; font-size: 12px; color: var(--warn); background: color-mix(in srgb, var(--warn) 11%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 32%, transparent); }
+  .danger-box { padding: 11px 12px; border-radius: 12px; font-size: 12.5px; color: var(--text); background: color-mix(in srgb, var(--bad) 11%, transparent); border: 1px solid color-mix(in srgb, var(--bad) 38%, transparent); }
+  .danger-box b { color: var(--bad); }
+  .danger-box ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); }
+  .danger-box li { margin: 3px 0; }
+
+  .actions { display: flex; gap: 8px; margin-top: 14px; }
+  .btn-primary {
+    flex: 1; min-height: 48px; border-radius: 12px; border: 0;
+    background: var(--accent); color: var(--accent-ink); font-weight: 750; font-size: 14px;
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+  .btn-primary:disabled { opacity: .55; box-shadow: none; cursor: default; }
+  .btn-primary:active:not(:disabled) { transform: scale(.99); }
+  .hint { margin: 9px 2px 0; font-size: 11.5px; color: var(--muted); }
+  .hint.good { color: var(--good); }
+  .hint.warn { color: var(--warn); }
+
+  .log-panel { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; margin-bottom: 12px; }
+  .log-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 11px; background: var(--surface2); font-size: 11.5px; font-weight: 650; color: var(--muted); }
+  .log-head button { border: 0; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; padding: 2px 6px; }
+  .log-panel pre { margin: 0; padding: 10px 11px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; color: var(--text); max-height: 190px; overflow: auto; }
+  .log-panel.ok { border-color: color-mix(in srgb, var(--good) 45%, var(--border)); }
+  .log-panel.ok .log-head { color: var(--good); }
+  .log-panel.warn { border-color: color-mix(in srgb, var(--warn) 45%, var(--border)); }
+  .log-panel.warn .log-head { color: var(--warn); }
+  .log-panel.error { border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); }
+  .log-panel.error .log-head { color: var(--bad); }
+
+  .notes { padding: 2px 3px; }
+  .notes h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin: 0 0 6px; }
+  .notes ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 12px; }
+  .notes li { margin: 5px 0; }
+
+  dialog {
+    border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text);
+    padding: 0; width: min(92vw, 420px); box-shadow: 0 24px 60px rgba(0,0,0,.45);
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, .55); backdrop-filter: blur(3px); }
+  .dlg-body { padding: 16px 16px 6px; }
+  .dlg-body h3 { margin: 0 0 8px; font-size: 16px; color: var(--bad); }
+  .dlg-body p { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+  .dlg-body ul { margin: 0 0 6px; padding-left: 18px; font-size: 12.5px; color: var(--muted); }
+  .dlg-actions { display: flex; gap: 8px; padding: 12px 16px 16px; }
+  .dlg-actions button { flex: 1; min-height: 44px; border-radius: 11px; font-weight: 680; font-size: 13px; border: 1px solid var(--border); background: var(--surface2); }
+  .dlg-actions .danger-btn { border-color: transparent; background: var(--bad); color: #fff; }
+  @media (max-width: 340px) {
+    .tv { font-size: 21px; }
+    .brand h1 { font-size: 15.5px; }
+    .mode-btn { font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo" aria-hidden="true">MT</div>
+      <div>
+        <h1>Marble Thermal Tuner</h1>
+        <p>POCO F5 · LineageOS 24 · KernelSU</p>
+      </div>
+    </div>
+    <button class="icon-btn" id="refreshBtn" type="button" aria-label="Refresh status" title="Refresh">&#8635;</button>
+  </header>
+
+  <div class="banner" id="banner" role="status" aria-live="polite">
+    <span class="dot" aria-hidden="true"></span>
+    <div id="bannerText">Menghubungkan ke KernelSU…</div>
+  </div>
+
+  <section class="telemetry" aria-label="Suhu utama">
+    <div class="tile" id="tileBoard" data-tone="neutral">
+      <span class="tl">Board · VS0</span>
+      <span class="tv"><span id="tBoard">--</span><small>°C</small></span>
+    </div>
+    <div class="tile" id="tileBat" data-tone="neutral">
+      <span class="tl">Baterai NTC</span>
+      <span class="tv"><span id="tBat">--</span><small>°C</small></span>
+    </div>
+    <div class="tile" id="tileCpu" data-tone="neutral">
+      <span class="tl">CPU die max</span>
+      <span class="tv"><span id="tCpu">--</span><small>°C</small></span>
+    </div>
+  </section>
+
+  <section class="strip" aria-label="Status sistem">
+    <div class="cell"><span class="cl">cpu4 max</span><span class="cv" id="tCpu4">--</span></div>
+    <div class="cell"><span class="cl">cpu7 max</span><span class="cv" id="tCpu7">--</span></div>
+    <div class="cell"><span class="cl">sconfig</span><span class="cv" id="tSconfig">--</span></div>
+    <div class="cell"><span class="cl">mi_thermald</span><span class="cv" id="tPid">--</span></div>
+    <div class="cell"><span class="cl">Override</span><span class="cv" id="tOverride">--</span></div>
+    <div class="cell"><span class="cl">Cocok</span><span class="cv" id="tMatched">--</span></div>
+  </section>
+
+  <section class="card" aria-label="Kontrol batas thermal">
+    <div class="card-head">
+      <h2>Batas Thermal</h2>
+      <span class="pill" id="activePill">memuat…</span>
+    </div>
+
+    <div class="modes" role="group" aria-label="Mode thermal">
+      <button class="mode-btn" type="button" data-mode="stock">Stock</button>
+      <button class="mode-btn" type="button" data-mode="balanced">Seimbang</button>
+      <button class="mode-btn" type="button" data-mode="performance">Performa</button>
+      <button class="mode-btn danger" type="button" data-mode="bypass">Bypass</button>
+    </div>
+
+    <div class="temp-control" id="tempControl">
+      <div class="temp-readout">
+        <button class="step-btn" id="tempMinus" type="button" aria-label="Kurangi suhu">&minus;</button>
+        <div class="temp-big"><span id="tempVal">46</span><span class="deg">°C</span></div>
+        <button class="step-btn" id="tempPlus" type="button" aria-label="Tambah suhu">+</button>
+      </div>
+      <input type="range" id="tempSlider" min="38" max="55" step="1" value="46" aria-label="Batas suhu board dalam derajat Celsius">
+      <div class="range-labels"><span>38°C · agresif</span><span>55°C · longgar</span></div>
+    </div>
+
+    <p class="desc" id="modeDesc"></p>
+    <p class="warn-note" id="tempWarn" hidden></p>
+
+    <div class="danger-box" id="bypassBox" hidden>
+      <b>Bypass — pendingin aktif wajib.</b> Ambang throttle userspace dinaikkan ke 90°C (CPU, GPU, backlight, hotplug).
+      <ul>
+        <li>Gunakan fan eksternal / peltier / cooler. Tanpa pendingin, panas berlebih bisa mempercepat degradasi baterai.</li>
+        <li>Batas keras kernel &amp; silikon tetap bekerja (GPU ±95°C, CPU LMh, TSENS shutdown).</li>
+        <li>Proteksi pengisian <code>MONITOR-BAT</code> dan brownout <code>MONITOR-BCL</code> tetap stock.</li>
+      </ul>
+    </div>
+
+    <div class="actions">
+      <button class="btn-primary" id="applyBtn" type="button">Terapkan &amp; Hot Reload</button>
+    </div>
+    <p class="hint" id="applyHint">Membaca status…</p>
+  </section>
+
+  <section class="log-panel" id="logPanel" hidden>
+    <div class="log-head">
+      <span id="logTitle">Output</span>
+      <button id="logClose" type="button" aria-label="Tutup log">&times;</button>
+    </div>
+    <pre id="logBox"></pre>
+  </section>
+
+  <section class="notes">
+    <h3>Catatan</h3>
+    <ul>
+      <li>Override ditulis systemless ke <code>/data/vendor/thermal/config</code>, tanpa menulis ke <code>/vendor</code>. <code>mi_thermald</code> membaca folder ini lebih dulu dari <code>/vendor/etc</code>.</li>
+      <li>Di LineageOS, <code>init.xiaomi_sm8450.rc</code> mengunci <code>sconfig=20</code> (mode <code>mgame</code>), jadi <code>thermal-mgame.conf</code> yang paling berpengaruh. Tujuh config game/performa tetap di-override agar konsisten.</li>
+      <li>Ambang throttle di <code>trig</code>/<code>clr</code> digeser bersama; target frekuensi tiap mode mengikuti template Seimbang/Performa asli.</li>
+      <li>Proteksi pengisian baterai (<code>MONITOR-BAT</code>), brownout (<code>MONITOR-BCL</code>), dan batas keras kernel tetap aktif.</li>
+    </ul>
+  </section>
+</div>
+
+<dialog id="confirmDialog" aria-labelledby="confirmTitle">
+  <div class="dlg-body">
+    <h3 id="confirmTitle">Aktifkan Bypass?</h3>
+    <p>Mode Bypass menaikkan ambang throttle userspace ke 90°C untuk CPU, GPU, backlight, dan hotplug.</p>
+    <ul>
+      <li><b>Wajib pendingin aktif</b> (fan / peltier / cooler), terutama saat gaming atau benchmark.</li>
+      <li>Profil ini tersimpan dan diterapkan ulang saat boot sampai kamu kembali ke Seimbang, Performa, atau Stock.</li>
+    </ul>
+  </div>
+  <div class="dlg-actions">
+    <button type="button" id="confirmCancel">Batal</button>
+    <button type="button" id="confirmOk" class="danger-btn">Cooler Terpasang — Aktifkan</button>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  "use strict";
+
+  const MOD_DIR = "/data/adb/modules/marble_thermal_tuner_los";
+  const TEMP_MIN = 38;
+  const TEMP_MAX = 55;
+  const DEFAULT_TEMP = { balanced: 46, performance: 49 };
+
+  const MODE_INFO = {
+    stock: {
+      name: "Stock",
+      desc: "<b>Stock.</b> Tanpa override. Semua file dihapus dari folder override dan <code>mi_thermald</code> memakai config asli <code>/vendor/etc</code>."
+    },
+    balanced: {
+      name: "Seimbang",
+      descFn: function (t) {
+        return "<b>Target frekuensi seimbang.</b> CPU big/prime mulai throttle di <b>" + t + "°C</b>, GPU <b>" + (t + 2) + "°C</b>, layar mulai redup <b>" + (t - 1) + "°C</b>, hotplug inti <b>" + (t + 5) + "°C</b>.";
+      }
+    },
+    performance: {
+      name: "Performa",
+      descFn: function (t) {
+        return "<b>Target frekuensi tinggi.</b> CPU big/prime mulai throttle di <b>" + t + "°C</b>, GPU <b>" + (t + 1) + "°C</b>, layar <b>" + t + "°C</b>, hotplug inti <b>" + (t + 3.5).toFixed(1) + "°C</b>.";
+      }
+    },
+    bypass: {
+      name: "Bypass",
+      desc: "<b>Bypass (cooler only).</b> Ambang throttle userspace 90°C. Hanya untuk sesi dengan pendingin aktif."
+    }
+  };
+
+  const SCONFIG_NAMES = {
+    "0": "normal", "3": "huanji", "4": "videochat", "5": "abnormal", "6": "nightvideo",
+    "7": "dolbyvision", "8": "phone", "9": "tgame", "10": "nolimits", "11": "class0",
+    "12": "camera", "13": "tgame", "14": "youtube", "15": "arvr", "16": "tgame", "17": "4k",
+    "18": "4k", "19": "navigation", "20": "mgame", "21": "video", "23": "yuanshen",
+    "24": "sptm", "25": "8k", "30": "per-normal", "40": "nolimits", "41": "per-class0",
+    "50": "mgame", "51": "per-video", "53": "yuanshen", "55": "8k", "78": "cyuanshen",
+    "79": "cmgame", "90": "per-cclassvideo", "91": "cclassvideo", "98": "per-cgame",
+    "99": "cgame", "500": "hp-normal", "520": "hp-mgame", "700": "cgame",
+    "701": "cclassvideo", "703": "cmgame", "704": "cyuanshen", "730": "per-cgame"
+  };
+
+  let activeProfile = "stock";
+  let activeData = null;
+  let selectedMode = "balanced";
+  let selectedTemp = 46;
+  const tempByMode = { balanced: DEFAULT_TEMP.balanced, performance: DEFAULT_TEMP.performance };
+  let previewMode = false;
+  let applying = false;
+  let cbId = 0;
+  let initDone = false;
+
+  function $(id) { return document.getElementById(id); }
+  function hasKsu() {
+    return typeof window.ksu !== "undefined" && typeof window.ksu.exec === "function";
+  }
+  function ksuExec(cmd) {
+    return new Promise(function (resolve, reject) {
+      if (!hasKsu()) {
+        reject(new Error("KernelSU bridge tidak tersedia. Buka WebUI ini dari KernelSU Manager."));
+        return;
+      }
+      const cbName = "mtt_cb_" + Date.now() + "_" + (cbId++);
+      window[cbName] = function (errno, stdout, stderr) {
+        try { delete window[cbName]; } catch (_) {}
+        resolve({ errno: errno, stdout: stdout || "", stderr: stderr || "" });
+      };
+      try {
+        window.ksu.exec(cmd, "{}", cbName);
+      } catch (e) {
+        try { delete window[cbName]; } catch (_) {}
+        reject(e);
+      }
+    });
+  }
+  function showToast(msg) {
+    if (window.ksu && typeof window.ksu.toast === "function") {
+      try { window.ksu.toast(msg); } catch (_) {}
+    }
+  }
+  function nowTime() {
+    const d = new Date();
+    return [d.getHours(), d.getMinutes(), d.getSeconds()].map(function (v) {
+      return String(v).padStart(2, "0");
+    }).join(":");
+  }
+  function clampTemp(v) {
+    v = parseInt(v, 10);
+    if (!isFinite(v)) return DEFAULT_TEMP.balanced;
+    return Math.max(TEMP_MIN, Math.min(TEMP_MAX, v));
+  }
+  function parseProfile(profile) {
+    const s = String(profile || "stock");
+    const i = s.indexOf(":");
+    if (i === -1) return { mode: s, temp: 0 };
+    return { mode: s.slice(0, i), temp: parseInt(s.slice(i + 1), 10) || 0 };
+  }
+  function selectionProfile() {
+    if (selectedMode === "stock") return "stock";
+    if (selectedMode === "bypass") return "bypass";
+    return selectedMode + ":" + selectedTemp;
+  }
+  function profileLabel(profile) {
+    const p = parseProfile(profile);
+    if (p.mode === "stock") return "Stock";
+    if (p.mode === "bypass") return "Bypass";
+    const info = MODE_INFO[p.mode];
+    return (info ? info.name : p.mode) + " " + p.temp + "°C";
+  }
+  function fmtTemp(mc) {
+    const n = Number(mc);
+    if (!isFinite(n) || n <= 0) return null;
+    return n / 1000;
+  }
+  function fmtDeci(dc) {
+    const n = Number(dc);
+    if (!isFinite(n) || n === 0) return null;
+    return n / 10;
+  }
+  function fmtGhz(khz) {
+    const n = Number(khz);
+    if (!isFinite(n) || n <= 0) return "--";
+    return (n / 1000000).toFixed(2) + " GHz";
+  }
+  function setTone(el, tone) { if (el) el.setAttribute("data-tone", tone || "neutral"); }
+  function setClassText(id, text, cls) {
+    const el = $(id);
+    if (!el) return;
+    el.textContent = text;
+    el.className = "cv" + (cls ? " " + cls : "");
+  }
+  function tempNumber(id, c) {
+    $(id).textContent = c === null ? "--" : c.toFixed(1);
+  }
+
+  function setLog(text, tone, title) {
+    const panel = $("logPanel");
+    panel.hidden = false;
+    panel.className = "log-panel" + (tone ? " " + tone : "");
+    $("logTitle").textContent = (title || "Output") + " · " + nowTime();
+    $("logBox").textContent = text;
+  }
+
+  function modeDescription() {
+    const info = MODE_INFO[selectedMode] || MODE_INFO.stock;
+    if (typeof info.descFn === "function") return info.descFn(selectedTemp);
+    return info.desc;
+  }
+
+  function updateSelectionUI() {
+    document.querySelectorAll(".mode-btn").forEach(function (btn) {
+      const on = btn.getAttribute("data-mode") === selectedMode;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+
+    const isTempMode = selectedMode === "balanced" || selectedMode === "performance";
+    $("tempControl").hidden = !isTempMode;
+    $("bypassBox").hidden = selectedMode !== "bypass";
+    $("modeDesc").innerHTML = modeDescription();
+
+    if (isTempMode) {
+      selectedTemp = clampTemp(selectedTemp);
+      $("tempVal").textContent = String(selectedTemp);
+      $("tempSlider").value = String(selectedTemp);
+      $("tempMinus").disabled = selectedTemp <= TEMP_MIN;
+      $("tempPlus").disabled = selectedTemp >= TEMP_MAX;
+      const warn = $("tempWarn");
+      if (selectedTemp >= 53) {
+        warn.hidden = false;
+        warn.textContent = "Suhu tinggi: " + selectedTemp + "°C sebaiknya hanya dipakai dengan pendingin eksternal.";
+      } else if (selectedTemp <= 40) {
+        warn.hidden = false;
+        warn.textContent = "Ambang rendah: throttle lebih agresif, suhu lebih adem tapi performa lebih cepat turun.";
+      } else {
+        warn.hidden = true;
+        warn.textContent = "";
+      }
+    }
+
+    const selected = selectionProfile();
+    const pill = $("activePill");
+    if (previewMode) {
+      pill.className = "pill";
+      pill.textContent = "Preview";
+    } else if (!activeData) {
+      pill.className = "pill";
+      pill.textContent = "memuat…";
+    } else if (activeData.active) {
+      pill.className = "pill good";
+      pill.textContent = "Aktif: " + profileLabel(activeProfile);
+    } else {
+      pill.className = "pill warn";
+      pill.textContent = "Belum aktif penuh";
+    }
+
+    const btn = $("applyBtn");
+    btn.disabled = applying || previewMode;
+    btn.textContent = applying ? "Menerapkan…" : (selected === activeProfile && activeData && activeData.active ? "Terapkan Ulang" : "Terapkan & Hot Reload");
+
+    const hint = $("applyHint");
+    hint.className = "hint";
+    if (previewMode) {
+      hint.textContent = "Preview: buka WebUI ini lewat KernelSU Manager untuk membaca sensor dan menerapkan profil.";
+    } else if (applying) {
+      hint.textContent = "Menulis override ke /data/vendor/thermal/config dan me-restart mi_thermald…";
+    } else if (!activeData) {
+      hint.textContent = "Membaca status perangkat…";
+    } else if (selected === activeProfile && activeData.active) {
+      hint.className = "hint good";
+      hint.textContent = "Profil ini aktif (" + activeData.matched + "/7 file cocok, PID " + (activeData.pid || "-") + ").";
+    } else if (selected === activeProfile) {
+      hint.className = "hint warn";
+      hint.textContent = "Belum aktif penuh: " + activeData.matched + "/7 cocok, PID " + (activeData.pid || "mati") + ". Coba terapkan ulang.";
+    } else {
+      hint.textContent = "Belum diterapkan. Aktif sekarang: " + profileLabel(activeProfile) + ".";
+    }
+  }
+
+  function renderStatus(data) {
+    activeData = data;
+    activeProfile = data.profile || "stock";
+    previewMode = false;
+
+    const banner = $("banner");
+    const btxt = $("bannerText");
+    if (data.active) {
+      banner.className = "banner good";
+      if (activeProfile === "stock") {
+        btxt.innerHTML = "<b>Stock aktif.</b> Tidak ada override; mi_thermald memakai config asli vendor.";
+      } else {
+        btxt.innerHTML = "<b>" + profileLabel(activeProfile) + " aktif.</b> " + data.matched + "/7 file cocok · PID " + data.pid + " · sconfig " + data.sconfig + ".";
+      }
+    } else {
+      banner.className = "banner warn";
+      btxt.innerHTML = "<b>Belum aktif penuh.</b> " + data.matched + "/7 file cocok · override " + data.override_count + "/7 · PID " + (data.pid || "mati") + ".";
+    }
+
+    const boardC = fmtTemp(data.board_mc);
+    tempNumber("tBoard", boardC);
+    setTone($("tileBoard"), boardC === null ? "neutral" : boardC >= 50 ? "bad" : boardC >= 45 ? "warn" : "good");
+    const batC = fmtDeci(data.bat_dc);
+    tempNumber("tBat", batC);
+    setTone($("tileBat"), batC === null ? "neutral" : batC >= 44 ? "bad" : batC >= 40 ? "warn" : "good");
+    const cpuC = fmtTemp(data.cpu_mc);
+    tempNumber("tCpu", cpuC);
+    setTone($("tileCpu"), cpuC === null ? "neutral" : cpuC >= 85 ? "bad" : cpuC >= 70 ? "warn" : "good");
+
+    $("tCpu4").textContent = fmtGhz(data.cpu4_khz);
+    $("tCpu7").textContent = fmtGhz(data.cpu7_khz);
+    const sc = String(data.sconfig || "0");
+    $("tSconfig").textContent = sc + (SCONFIG_NAMES[sc] ? " · " + SCONFIG_NAMES[sc] : "");
+    const pid = data.pid ? String(data.pid) : "";
+    setClassText("tPid", pid ? "PID " + pid : "mati", pid ? "good" : "bad");
+    setClassText("tOverride", data.override_count + "/7", data.override_count === 0 ? "good" : (data.active ? "good" : "warn"));
+    setClassText("tMatched", data.matched + "/7", data.matched === 7 ? "good" : "warn");
+  }
+
+  function renderPreview() {
+    previewMode = true;
+    activeData = null;
+    activeProfile = "stock";
+    $("banner").className = "banner";
+    $("bannerText").innerHTML = "<b>Preview mode.</b> Buka WebUI ini di KernelSU Manager untuk telemetri live dan menerapkan profil.";
+    ["tBoard", "tBat", "tCpu"].forEach(function (id) { $(id).textContent = "--"; });
+    ["tileBoard", "tileBat", "tileCpu"].forEach(function (id) { setTone($(id), "neutral"); });
+    ["tCpu4", "tCpu7", "tSconfig", "tPid", "tOverride", "tMatched"].forEach(function (id) { $(id).textContent = "--"; });
+    $("tPid").className = "cv";
+    $("tOverride").className = "cv";
+    $("tMatched").className = "cv";
+  }
+
+  function renderStatusError(message) {
+    previewMode = false;
+    $("banner").className = "banner bad";
+    $("bannerText").innerHTML = "<b>Gagal membaca status.</b> " + String(message || "Coba Refresh.");
+  }
+
+  function adoptActiveSelection(profile, keepSuggestionOnStock) {
+    const p = parseProfile(profile);
+    if (p.mode === "stock") {
+      if (!keepSuggestionOnStock) selectedMode = "stock";
+      return;
+    }
+    if (p.mode === "bypass") {
+      selectedMode = "bypass";
+      return;
+    }
+    if (p.mode === "balanced" || p.mode === "performance") {
+      selectedMode = p.mode;
+      if (p.temp >= TEMP_MIN && p.temp <= TEMP_MAX) {
+        selectedTemp = p.temp;
+        tempByMode[p.mode] = p.temp;
+      } else {
+        selectedTemp = tempByMode[p.mode];
+      }
+    }
+  }
+
+  async function loadStatus(initial) {
+    if (!hasKsu()) {
+      renderPreview();
+      updateSelectionUI();
+      return;
+    }
+    try {
+      const res = await ksuExec("/system/bin/sh " + MOD_DIR + "/status.sh");
+      if (res.errno !== 0) {
+        throw new Error((res.stderr || res.stdout || "status.sh error").trim());
+      }
+      const lines = String(res.stdout || "").split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+      const raw = lines.length ? lines[lines.length - 1] : "";
+      const data = JSON.parse(raw);
+      renderStatus(data);
+      if (initial) adoptActiveSelection(activeProfile, true);
+      updateSelectionUI();
+    } catch (err) {
+      renderStatusError(err && err.message ? err.message : err);
+      updateSelectionUI();
+    }
+  }
+
+  function parseKeyVals(line) {
+    const out = {};
+    String(line || "").trim().split(/\s+/).forEach(function (part) {
+      const i = part.indexOf("=");
+      if (i > 0) out[part.slice(0, i)] = part.slice(i + 1);
+    });
+    return out;
+  }
+
+  function askBypass() {
+    return new Promise(function (resolve) {
+      const dlg = $("confirmDialog");
+      if (!dlg || typeof dlg.showModal !== "function") {
+        resolve(window.confirm("Aktifkan Bypass? Hanya dengan pendingin aktif. Ambang throttle userspace dinaikkan ke 90°C."));
+        return;
+      }
+      const okBtn = $("confirmOk");
+      const cancelBtn = $("confirmCancel");
+      function cleanup() {
+        okBtn.removeEventListener("click", onOk);
+        cancelBtn.removeEventListener("click", onCancel);
+        dlg.removeEventListener("cancel", onCancel);
+      }
+      function onOk() { cleanup(); try { dlg.close(); } catch (_) {} resolve(true); }
+      function onCancel() { cleanup(); try { dlg.close(); } catch (_) {} resolve(false); }
+      okBtn.addEventListener("click", onOk);
+      cancelBtn.addEventListener("click", onCancel);
+      dlg.addEventListener("cancel", onCancel);
+      try { dlg.showModal(); } catch (_) { cleanup(); resolve(window.confirm("Aktifkan Bypass?")); }
+    });
+  }
+
+  async function applyProfile(profile) {
+    if (applying) return;
+    if (!hasKsu()) {
+      renderPreview();
+      updateSelectionUI();
+      showToast("Buka WebUI lewat KernelSU Manager untuk menerapkan.");
+      return;
+    }
+    applying = true;
+    updateSelectionUI();
+    setLog("Menulis override & me-restart mi_thermald…\n$ apply.sh " + profile + " hot", "info", "Menerapkan");
+    let combined = "";
+    try {
+      const res = await ksuExec("/system/bin/sh " + MOD_DIR + "/apply.sh " + profile + " hot");
+      combined = [String(res.stdout || "").trim(), String(res.stderr || "").trim()].filter(Boolean).join("\n");
+      const outLines = String(res.stdout || "").split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean);
+      const okLine = outLines.find(function (l) { return l.indexOf("OK ") === 0; }) || "";
+      const f = parseKeyVals(okLine);
+      const ok = res.errno === 0 && okLine.length > 0;
+      const expectedFiles = profile === "stock" ? "0" : "7";
+      const filesOk = f.files === expectedFiles && f.matched === "7";
+      const pidOk = Boolean(f.pid && f.pid !== "none");
+
+      applying = false;
+      await loadStatus(false);
+      const p = parseProfile(profile);
+      if (p.mode === "balanced" || p.mode === "performance") {
+        selectedMode = p.mode;
+        selectedTemp = p.temp;
+        tempByMode[p.mode] = p.temp;
+      } else {
+        selectedMode = p.mode;
+      }
+
+      if (ok && filesOk && pidOk) {
+        setLog(combined || okLine, "ok", "Hot Reload Berhasil");
+        showToast("Aktif: " + profileLabel(profile));
+      } else {
+        const reason = !ok ? "apply.sh gagal" : (!filesOk ? "jumlah file override tidak sesuai" : "mi_thermald PID tidak ditemukan");
+        setLog((combined || "(tidak ada output)") + "\n\nPeringatan: " + reason + ". Cek log di /data/adb/marble_thermal_tuner_los/apply.log.", "warn", "Hot Reload Ada Peringatan");
+        showToast("Ada peringatan — cek log.");
+      }
+    } catch (err) {
+      applying = false;
+      setLog((combined ? combined + "\n\n" : "") + "ERROR: " + (err && err.message ? err.message : String(err)), "error", "Gagal Menerapkan");
+      showToast("Gagal menerapkan profil.");
+      await loadStatus(false);
+    }
+    updateSelectionUI();
+  }
+
+  async function onApplyClick() {
+    if (applying || previewMode) {
+      if (previewMode) {
+        showToast("Buka WebUI lewat KernelSU Manager untuk menerapkan.");
+      }
+      return;
+    }
+    const profile = selectionProfile();
+    if (selectedMode === "bypass") {
+      const ok = await askBypass();
+      if (!ok) return;
+    }
+    await applyProfile(profile);
+  }
+
+  function bindEvents() {
+    document.querySelectorAll(".mode-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (applying) return;
+        const mode = btn.getAttribute("data-mode");
+        if (mode === selectedMode) return;
+        selectedMode = mode;
+        if (mode === "balanced" || mode === "performance") {
+          selectedTemp = clampTemp(tempByMode[mode] || DEFAULT_TEMP[mode]);
+        }
+        updateSelectionUI();
+      });
+    });
+
+    $("tempSlider").addEventListener("input", function (e) {
+      selectedTemp = clampTemp(e.target.value);
+      tempByMode[selectedMode] = selectedTemp;
+      updateSelectionUI();
+    });
+    $("tempMinus").addEventListener("click", function () {
+      if (!(selectedMode === "balanced" || selectedMode === "performance")) return;
+      selectedTemp = clampTemp(selectedTemp - 1);
+      tempByMode[selectedMode] = selectedTemp;
+      updateSelectionUI();
+    });
+    $("tempPlus").addEventListener("click", function () {
+      if (!(selectedMode === "balanced" || selectedMode === "performance")) return;
+      selectedTemp = clampTemp(selectedTemp + 1);
+      tempByMode[selectedMode] = selectedTemp;
+      updateSelectionUI();
+    });
+
+    $("applyBtn").addEventListener("click", onApplyClick);
+    $("logClose").addEventListener("click", function () { $("logPanel").hidden = true; });
+    $("refreshBtn").addEventListener("click", async function () {
+      const btn = $("refreshBtn");
+      btn.classList.add("busy");
+      await loadStatus(false);
+      setTimeout(function () { btn.classList.remove("busy"); }, 450);
+    });
+
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden && !applying && !previewMode && initDone) {
+        loadStatus(false);
+      }
+    });
+  }
+
+  async function init() {
+    if (window.ksu && typeof window.ksu.enableEdgeToEdge === "function") {
+      try { window.ksu.enableEdgeToEdge(true); } catch (_) {}
+    }
+    bindEvents();
+    await loadStatus(true);
+    initDone = true;
+    setInterval(function () {
+      if (applying || previewMode || document.hidden) return;
+      loadStatus(false);
+    }, 3000);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>

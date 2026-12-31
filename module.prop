@@ -1,0 +1,6 @@
+id=marble_thermal_tuner_los
+name=Marble Thermal Tuner (LineageOS)
+version=v1.0
+versionCode=100
+author=luthfeew
+description=KernelSU thermal limit tuner for POCO F5 (marble) on LineageOS. Adjustable throttle temperature (38-55 C), mode Seimbang/Performa, Bypass, WebUI telemetry, hot reload, and boot persistence. Systemless via /data/vendor/thermal/config.

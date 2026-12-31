@@ -1,0 +1,9 @@
+# Build outputs
+/profiles/
+/dist/
+/saved_profile
+__pycache__/
+*.pyc
+
+# Extracted ROM / temp
+/lineage-*/
